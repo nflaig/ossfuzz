@@ -65,18 +65,26 @@ llvm-cov gcov -b -c -t -o root.gcno "$SRC/lodestar/test/fuzz/src/fuzz_ssz_basic.
 python3 - <<'PYRESULT'
 import os
 import re
+import shutil
 from pathlib import Path
 
-root = Path(os.environ["SRC"]) / "lodestar"
+root = (Path(os.environ["SRC"]) / "lodestar").resolve()
 files = ["test/fuzz/src/fuzz_ssz_basic.zig", "src/ssz/type/bool.zig", "src/ssz/type/uint.zig"]
 executed = {str(root / name): set() for name in files}
 current = None
 expected = int(Path("count").read_text())
 calls = None
+sources = Path(os.environ["OUT"]) / "ssz-basic-coverage/sources"
 with open("coverage.txt") as report:
     for line in report:
-        if ":Source:" in line:
-            current = executed.get(line.split(":Source:", 1)[1].strip())
+        header = re.match(r"^\s*-:\s*0:Source:(.+)$", line)
+        if header:
+            source = Path(header[1]).resolve()
+            current = executed.get(str(source))
+            if source.is_relative_to(root) and source.suffix == ".zig":
+                snapshot = sources / source.relative_to(root)
+                snapshot.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, snapshot)
         elif line.startswith("function fuzz_ssz_basic.zig_fuzz_test called "):
             calls = int(line.split()[3])
         elif current is not None:
