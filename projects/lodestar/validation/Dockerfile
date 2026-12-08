@@ -14,6 +14,19 @@
 
 FROM gcr.io/oss-fuzz/lodestar AS source
 
+FROM source AS fixture-builder
+COPY sanitizer_fixtures.py /tmp/
+RUN --network=none python3 /tmp/sanitizer_fixtures.py
+
+FROM gcr.io/oss-fuzz-base/base-runner:ubuntu-24-04 AS sanitizer-fixtures
+RUN --network=none --mount=from=fixture-builder,source=/out/fixed-fixtures,target=/fixtures <<'SH'
+set -eu
+for replay in /fixtures/address/* /fixtures/undefined/*; do
+    "$replay"
+    echo "Passed ${replay#/fixtures/}"
+done
+SH
+
 FROM gcr.io/oss-fuzz-base/base-runner:ubuntu-24-04
 RUN --network=none \
     --mount=type=bind,target=/binaries \

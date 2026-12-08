@@ -44,8 +44,15 @@ with open("replay.c", "w") as driver:
 Path("count").write_text(str(len(files)))
 PYFIXTURES
 
+read -r -a cflags <<< "$CFLAGS"
 for sanitizer in address undefined; do
-    clang -O1 -g -fsanitize="$sanitizer" -fno-sanitize-recover=all -fno-omit-frame-pointer \
+    flags_var="SANITIZER_FLAGS_${sanitizer}"
+    read -r -a sanitizer_flags <<< "${!flags_var}"
+    if [[ $sanitizer == undefined ]]; then
+        # OSS-Fuzz's compile script disables the function sanitizer for C.
+        sanitizer_flags+=(-fno-sanitize=function)
+    fi
+    "$CC" "${cflags[@]}" "${sanitizer_flags[@]}" \
       -I/opt/zig/lib basic.c replay.c -o "replay-$sanitizer"
     objdump --disassemble=zig_fuzz_test "replay-$sanitizer" > target.asm
     case "$sanitizer" in
@@ -53,7 +60,7 @@ for sanitizer in address undefined; do
         undefined) grep -Eq 'call.*<__ubsan_handle_' target.asm ;;
     esac
     "./replay-$sanitizer"
-    echo "SSZ scalar passed $(cat count) fixed fixtures with -fsanitize=$sanitizer"
+    echo "SSZ scalar passed $(cat count) fixed fixtures with OSS-Fuzz's $sanitizer flags"
 done
 
 zig cc -g --coverage -c basic.ll -o counted.o
