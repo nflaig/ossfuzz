@@ -41,18 +41,21 @@ RUN --network=none \
 set -eu
 targets=0
 inputs=0
-for corpus in /corpus/*-cmin; do
+for binary in /binaries/fuzz-*; do
+    test -x "$binary"
+    test -d "/corpus/${binary##*/fuzz-}-cmin"
+    targets=$((targets + 1))
+done
+for corpus in /corpus/*-cmin /corpus/*-initial; do
+    test -d "$corpus" || continue
     name=${corpus##*/}
-    binary=/binaries/fuzz-${name%-cmin}
+    binary=/binaries/fuzz-${name%-*}
     test -x "$binary"
     for seed in "$corpus/"*; do
         test -f "$seed"
         timeout 10 "$binary" < "$seed"
         inputs=$((inputs + 1))
     done
-    targets=$((targets + 1))
 done
-set -- /binaries/fuzz-*
-test "$#" -eq "$targets"
 echo "Passed $inputs checked-in inputs across $targets targets"
 SH
