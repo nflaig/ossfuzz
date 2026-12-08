@@ -15,9 +15,10 @@
 
 work=$(mktemp -d)
 cd "$SRC/lodestar"
-zig build-obj -O Debug -fllvm -mcpu=baseline -fno-strip \
-  --dep ssz -Mroot=test/fuzz/src/fuzz_ssz_basic.zig -Mssz=src/ssz/root.zig \
+modules=(--dep ssz -Mroot=test/fuzz/src/fuzz_ssz_basic.zig -Mssz=src/ssz/root.zig)
+zig build-obj -O Debug -fllvm -mcpu=baseline -fno-strip "${modules[@]}" \
   -femit-llvm-ir="$work/basic.ll" -fno-emit-bin
+zig build-obj -O ReleaseSafe -ofmt=c -mcpu=baseline "${modules[@]}" -femit-bin="$work/basic.c"
 
 cd "$work"
 python3 - <<'PYFIXTURES'
@@ -42,6 +43,12 @@ with open("replay.c", "w") as driver:
     driver.write("  return 0;\n}\n")
 Path("count").write_text(str(len(files)))
 PYFIXTURES
+
+clang -O1 -g -fsanitize=address -fno-omit-frame-pointer -I/opt/zig/lib basic.c replay.c -o replay-asan
+objdump --disassemble=zig_fuzz_test replay-asan > asan-target.asm
+grep -Eq 'call.*<__asan_report_(load|store)' asan-target.asm
+./replay-asan
+echo "ASan-instrumented SSZ scalar target passed $(cat count) fixtures"
 
 zig cc -g --coverage -c basic.ll -o counted.o
 clang -c replay.c -o replay.o
@@ -76,3 +83,6 @@ print(f"Replayed {calls} scalar fixtures")
 for name, lines in executed.items():
     print(f"{Path(name).relative_to(root)}: {len(lines)} executed lines")
 PYRESULT
+
+mkdir -p "$OUT/ssz-basic-coverage"
+cp root.gcno root.gcda "$OUT/ssz-basic-coverage/"
