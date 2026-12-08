@@ -1,0 +1,5 @@
+homepage: "https://lodestar.chainsafe.io"
+main_repo: "https://github.com/ChainSafe/lodestar.git"
+primary_contact: "lodestar@chainsafe.io"
+language: c
+base_os_version: ubuntu-24-04
