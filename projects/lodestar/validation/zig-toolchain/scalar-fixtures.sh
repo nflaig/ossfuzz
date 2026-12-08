@@ -44,11 +44,17 @@ with open("replay.c", "w") as driver:
 Path("count").write_text(str(len(files)))
 PYFIXTURES
 
-clang -O1 -g -fsanitize=address -fno-omit-frame-pointer -I/opt/zig/lib basic.c replay.c -o replay-asan
-objdump --disassemble=zig_fuzz_test replay-asan > asan-target.asm
-grep -Eq 'call.*<__asan_report_(load|store)' asan-target.asm
-./replay-asan
-echo "ASan-instrumented SSZ scalar target passed $(cat count) fixtures"
+for sanitizer in address undefined; do
+    clang -O1 -g -fsanitize="$sanitizer" -fno-sanitize-recover=all -fno-omit-frame-pointer \
+      -I/opt/zig/lib basic.c replay.c -o "replay-$sanitizer"
+    objdump --disassemble=zig_fuzz_test "replay-$sanitizer" > target.asm
+    case "$sanitizer" in
+        address) grep -Eq 'call.*<__asan_report_(load|store)' target.asm ;;
+        undefined) grep -Eq 'call.*<__ubsan_handle_' target.asm ;;
+    esac
+    "./replay-$sanitizer"
+    echo "SSZ scalar passed $(cat count) fixed fixtures with -fsanitize=$sanitizer"
+done
 
 zig cc -g --coverage -c basic.ll -o counted.o
 clang -c replay.c -o replay.o
