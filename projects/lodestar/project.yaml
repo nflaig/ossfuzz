@@ -1,6 +1,6 @@
 homepage: "https://lodestar.chainsafe.io"
 main_repo: "https://github.com/ChainSafe/lodestar.git"
-primary_contact: "nico@chainsafe.io"
+primary_contact: "nflaig@protonmail.com"
 auto_ccs:
   - "lodestar@chainsafe.io"
 language: c
