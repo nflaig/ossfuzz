@@ -27,4 +27,4 @@ RUN git clone --depth 1 --branch unstable https://github.com/ChainSafe/lodestar.
 WORKDIR $SRC/lodestar
 RUN cd test/fuzz && zig build --fetch=all
 ENV PATH="/src/aflplusplus:${PATH}" AFL_PATH=/src/aflplusplus
-COPY build.sh $SRC/
+COPY build.sh build_libfuzzer.py fuzz_driver.c $SRC/

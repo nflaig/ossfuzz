@@ -13,14 +13,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# The upstream build links AFL++ itself and does not apply the requested sanitizer.
-if [[ "$FUZZING_ENGINE" != afl || "$SANITIZER" != none ]]; then
-  echo "Lodestar's Zig build supports AFL++ without an OSS-Fuzz sanitizer. Requested engine=$FUZZING_ENGINE sanitizer=$SANITIZER." >&2
+cd "$SRC/lodestar/test/fuzz"
+if [[ "$FUZZING_ENGINE" == afl && "$SANITIZER" == none ]]; then
+  zig build -j4 -Doptimize=safe -Dcpu=baseline --prefix "$OUT" --prefix-exe-dir .
+elif [[ "$FUZZING_ENGINE" == libfuzzer && ( "$SANITIZER" == address || "$SANITIZER" == undefined || "$SANITIZER" == coverage ) ]]; then
+  python3 "$SRC/build_libfuzzer.py"
+else
+  echo "Unsupported Lodestar build: engine=$FUZZING_ENGINE sanitizer=$SANITIZER" >&2
   exit 1
 fi
-
-cd "$SRC/lodestar/test/fuzz"
-zig build -j4 -Doptimize=safe -Dcpu=baseline --prefix "$OUT" --prefix-exe-dir .
 
 cd corpus
 for minimized in *-cmin; do
