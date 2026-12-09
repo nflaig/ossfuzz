@@ -26,5 +26,4 @@ ENV PATH="/opt/zig:${PATH}"
 RUN git clone --depth 1 --branch unstable https://github.com/ChainSafe/lodestar.git "$SRC/lodestar"
 WORKDIR $SRC/lodestar
 RUN cd test/fuzz && zig build --fetch=all
-ENV PATH="/src/aflplusplus:${PATH}" AFL_PATH=/src/aflplusplus
-COPY build.sh $SRC/
+COPY build.sh zig_fuzz_driver.c $SRC/
